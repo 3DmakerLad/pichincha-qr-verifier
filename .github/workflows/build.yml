@@ -1,0 +1,78 @@
+name: Compilar, probar y publicar APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Pruebas + APK debug
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Gradle con caché
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Dar permisos de ejecución a gradlew
+        run: chmod +x ./gradlew
+
+      - name: Pruebas unitarias y compilar APK debug
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug --stacktrace
+
+      - name: Preparar APK para publicación
+        id: apk
+        run: |
+          VERSION="1.1.${{ github.run_number }}"
+          APK_SOURCE="app/build/outputs/apk/debug/app-debug.apk"
+          APK_NAME="ms-saldos-liquidaciones-v${VERSION}.apk"
+          mkdir -p release
+          cp "$APK_SOURCE" "release/$APK_NAME"
+          ls -lh "release/$APK_NAME"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Subir APK como artefacto del workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: ms-saldos-liquidaciones-v${{ steps.apk.outputs.version }}
+          path: release/${{ steps.apk.outputs.apk_name }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publicar Release con etiqueta automática
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.apk.outputs.version }}
+          name: MS QR Verifier v${{ steps.apk.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          body: |
+            ## MS QR Verifier v${{ steps.apk.outputs.version }}
+
+            APK **debug** generado automáticamente desde el commit `${{ github.sha }}` de `main`.
+
+            ### Cómo instalar en el celular Android
+            1. Descarga el archivo `ms-saldos-liquidaciones-v${{ steps.apk.outputs.version }}.apk` desde *Assets*.
+            2. En el celular, activa **Instalar apps desconocidas** para el navegador o el administrador de archivos.
+            3. Abre el APK y confirma la instalación. Requiere Android 8.0 (API 26) o superior.
+            4. Inicia la app y verifica el escaneo de QR.
+
+            > Es un APK debug firmado con la clave de depuración de Android: sirve para probar e instalar directamente en el local. Para publicar en Google Play se necesitaría una firma de release propia.
+          files: release/${{ steps.apk.outputs.apk_name }}
+          fail_on_unmatched_files: true
