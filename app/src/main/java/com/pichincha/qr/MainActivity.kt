@@ -304,15 +304,30 @@ private fun ResultadoCard(
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(12.dp))
-                    Dato("Cuenta", t.numeroCuenta.ifBlank { "No indicada" })
-                    Dato("Banco", t.codigoBanco.ifBlank { t.nombreBanco })
-                    Dato("Tipo", t.tipoLegible)
-                    Dato("Monto", t.montoSugerido ?: "No indicado (lo ingresa quien paga)")
-                    Dato("Referencia", t.descripcion ?: "No indicada")
-                    t.nombreBeneficiario?.takeIf { it.isNotBlank() }?.let { Dato("Nombre", it) }
-                    t.telefono?.takeIf { it.isNotBlank() }?.let { Dato("Teléfono", it) }
-                    t.documentoIdentidad?.takeIf { it.isNotBlank() }?.let { Dato("Documento", it) }
-                    t.fechaEmision?.takeIf { it.isNotBlank() }?.let { Dato("Fecha", it) }
+                    val esOnline = !t.nombreOrdenante.isNullOrBlank() || !t.cuentaOrdenante.isNullOrBlank()
+                    if (esOnline) {
+                        Dato("Tipo", t.tipoLegible)
+                        Dato("Monto", t.montoSugerido?.let { "$it USD" } ?: "No indicado")
+                        t.nombreOrdenante?.takeIf { it.isNotBlank() }?.let { Dato("Envía", it) }
+                        t.bancoOrdenante?.takeIf { it.isNotBlank() }?.let { Dato("Banco origen", it) }
+                        t.cuentaOrdenante?.takeIf { it.isNotBlank() }?.let { Dato("Cuenta origen", it) }
+                        t.nombreBeneficiario?.takeIf { it.isNotBlank() }?.let { Dato("Recibe", it) }
+                        t.codigoBanco.takeIf { it.isNotBlank() }?.let { Dato("Banco destino", it) }
+                        Dato("Cuenta destino", t.numeroCuenta.ifBlank { "No indicada" })
+                        t.fechaEmision?.takeIf { it.isNotBlank() }?.let { Dato("Fecha", it) }
+                        t.numeroOperacion?.takeIf { it.isNotBlank() }?.let { Dato("N.º operación", it) }
+                    } else {
+                        Dato("Cuenta", t.numeroCuenta.ifBlank { "No indicada" })
+                        Dato("Banco", t.codigoBanco.ifBlank { t.nombreBanco })
+                        Dato("Tipo", t.tipoLegible)
+                        Dato("Monto", t.montoSugerido ?: "No indicado (lo ingresa quien paga)")
+                        Dato("Referencia", t.descripcion ?: "No indicada")
+                        t.nombreBeneficiario?.takeIf { it.isNotBlank() }?.let { Dato("Nombre", it) }
+                        t.telefono?.takeIf { it.isNotBlank() }?.let { Dato("Teléfono", it) }
+                        t.documentoIdentidad?.takeIf { it.isNotBlank() }?.let { Dato("Documento", it) }
+                        t.fechaEmision?.takeIf { it.isNotBlank() }?.let { Dato("Fecha", it) }
+                        t.numeroOperacion?.takeIf { it.isNotBlank() }?.let { Dato("N.º operación", it) }
+                    }
                     t.datosExtra.forEach { Dato(it.etiqueta, it.valor) }
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
@@ -339,7 +354,6 @@ private fun ResultadoCard(
                     ) {
                         Text("Escanear otro QR")
                     }
-                    ContenidoQr(resultado.contenidoBruto)
                 }
 
                 is ScanResult.Raw -> {
@@ -445,19 +459,3 @@ private fun Dato(etiqueta: String, valor: String) {
     }
 }
 
-@Composable
-private fun ContenidoQr(contenido: String) {
-    if (contenido.isBlank()) return
-    Spacer(Modifier.height(12.dp))
-    Text(
-        text = "Contenido del QR",
-        color = Color.White.copy(alpha = 0.65f),
-        fontSize = 13.sp
-    )
-    Spacer(Modifier.height(4.dp))
-    Text(
-        text = contenido,
-        color = Color.White.copy(alpha = 0.85f),
-        fontSize = 12.sp
-    )
-}

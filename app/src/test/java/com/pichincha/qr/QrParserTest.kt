@@ -142,6 +142,32 @@ class QrParserTest {
     }
 
     @Test
+    fun qrOnlinePichinchaDeuna() {
+        val texto = "ONLINE: BP_TO_DEUNA:Banco Pichincha:Alember Elias Andrade Jimenez" +
+            ":2214501720:DeUna:Maykel Antonio Lopez Mora:******9095:100.00:1798434000" +
+            ":51432f26-27fe-4de7-ad4c-d43b0e062fbf:226187371" +
+            ":8c1b904a9d44006599b7860fa88b2ae0e25fa02fbedd382a704ae036a1b" +
+            "2162e32282b25013880f69c14589546ccfdf08eab355331a68237abbc60fc135aea0a"
+        val result = QrParser.parse(texto)
+
+        assertTrue(result is ScanResult.Success)
+        val t = (result as ScanResult.Success).transferencia
+        assertEquals("BP_TO_DEUNA", t.tipoTransferencia)
+        assertEquals("Banco Pichincha → DeUna", t.tipoLegible)
+        assertEquals("Alember Elias Andrade Jimenez", t.nombreOrdenante)
+        assertEquals("2214501720", t.cuentaOrdenante)
+        assertEquals("Banco Pichincha", t.bancoOrdenante)
+        assertEquals("Maykel Antonio Lopez Mora", t.nombreBeneficiario)
+        assertEquals("******9095", t.numeroCuenta)
+        assertEquals("DeUna", t.codigoBanco)
+        assertEquals("100.00", t.montoSugerido)
+        assertEquals("226187371", t.numeroOperacion)
+        assertTrue(t.fechaEmision != null)
+        // La firma/hash largo no debe mostrarse como dato adicional.
+        assertTrue(t.datosExtra.isEmpty())
+    }
+
+    @Test
     fun qrTextoPlanoConDatosSueltos() {
         val texto = "Pago 150.00 al 0991234567 cuenta 1234567890123456789"
         val result = QrParser.parse(texto)

@@ -4,6 +4,9 @@ import com.pichincha.qr.model.CampoQr
 import com.pichincha.qr.model.ScanResult
 import com.pichincha.qr.model.TransferenciaQr
 import java.net.URLDecoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Decodifica el texto de un QR de transferencia Pichincha/Deuna.
@@ -63,11 +66,17 @@ object QrParser {
             return ScanResult.Raw(texto, listOf(CampoQr("Enlace", texto)))
         }
 
-        // 4) Formato posicional PCH / TRANSFER
+        // 4) Formato posicional
         val partes = texto.split(":")
         val prefijo = partes[0].trim().uppercase()
         if (prefijo == "PCH" || prefijo == "COBRO") return parseCobro(partes, texto)
         if (prefijo == "TRANSFER") return parseTransferencia(partes, texto)
+
+        // 4.1) Transferencia ONLINE (formato real Pichincha / Deuna)
+        // ONLINE: BP_TO_DEUNA:Banco Pichincha:<nombre origen>:<cuenta origen>:
+        // DeUna:<nombre destino>:<cuenta destino>:<monto>:<timestamp>:<uuid>:<operacion>:<firma>
+        if (prefijo == "ONLINE") return parseOnline(partes, texto, inicio = 1)
+        if (partes.size >= 8 && prefijo.contains("_TO_")) return parseOnline(partes, texto, inicio = 0)
 
         // 5) Pares clave=valor o "Etiqueta: valor"
         val pares = parseClaveValor(texto)
@@ -277,6 +286,84 @@ object QrParser {
             ),
             contenidoBruto = texto
         )
+    }
+
+    private val patronUuid = Regex(
+        "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    )
+
+    private fun parseOnline(partes: List<String>, texto: String, inicio: Int): ScanResult {
+        if (partes.size < inicio + 8) return ScanResult.Raw(texto, heuristicas(texto))
+
+        val operacion = partes[inicio].trim()
+        val bancoOrigen = partes[inicio + 1].trim()
+        val nombreOrigen = partes[inicio + 2].trim()
+        val cuentaOrigen = partes[inicio + 3].trim()
+        val bancoDestino = partes[inicio + 4].trim()
+        val nombreDestino = partes[inicio + 5].trim()
+        val cuentaDestino = partes[inicio + 6].trim()
+        val monto = partes[inicio + 7].trim().ifEmpty { null }
+
+        if (cuentaOrigen.isEmpty() && cuentaDestino.isEmpty() && nombreDestino.isEmpty()) {
+            return ScanResult.Raw(texto, heuristicas(texto))
+        }
+
+        var fecha: String? = null
+        var numeroOperacion: String? = null
+        val extras = ArrayList<CampoQr>()
+
+        // Los datos que siguen al monto son: timestamp, UUID, número de operación y firma.
+        for (i in (inicio + 8) until partes.size) {
+            val valor = partes[i].trim()
+            if (valor.isEmpty()) continue
+            when {
+                // UUID interno de la transacción: no se muestra al usuario.
+                patronUuid.matches(valor) -> Unit
+
+                // Firma/hash largo: se ignora para no ensuciar la pantalla.
+                valor.length >= 32 && valor.all { it in "0123456789abcdefABCDEF" } -> Unit
+
+                // Timestamp epoch en segundos.
+                valor.all { it.isDigit() } && valor.length == 10 &&
+                    (valor.toLongOrNull() ?: 0L) in 1_577_836_800L..2_051_222_400L -> {
+                    if (fecha == null) fecha = formatearEpoch(valor)
+                }
+
+                // Número corto de operación / comprobante.
+                valor.all { it.isDigit() } && valor.length in 1..12 -> {
+                    if (numeroOperacion == null) numeroOperacion = valor
+                    else extras.add(CampoQr("Código", valor))
+                }
+
+                else -> extras.add(CampoQr("Dato adicional", valor))
+            }
+        }
+
+        return ScanResult.Success(
+            transferencia = TransferenciaQr(
+                numeroCuenta = cuentaDestino,
+                codigoBanco = bancoDestino,
+                tipoTransferencia = operacion,
+                montoSugerido = monto,
+                nombreBeneficiario = nombreDestino.ifEmpty { null },
+                nombreOrdenante = nombreOrigen.ifEmpty { null },
+                cuentaOrdenante = cuentaOrigen.ifEmpty { null },
+                bancoOrdenante = bancoOrigen.ifEmpty { null },
+                fechaEmision = fecha,
+                numeroOperacion = numeroOperacion,
+                datosExtra = extras
+            ),
+            contenidoBruto = texto
+        )
+    }
+
+    private fun formatearEpoch(segundos: String): String? {
+        val valor = segundos.toLongOrNull() ?: return null
+        return try {
+            SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(valor * 1000L))
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun parseTransferencia(partes: List<String>, texto: String): ScanResult {

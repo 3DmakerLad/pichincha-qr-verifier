@@ -30,6 +30,11 @@ El parser es tolerante: intenta interpretar el texto y, si no coincide con ning�
 - **URL con parámetros**: `https://...?cuenta=...&monto=...&referencia=...`
 - **EMVCo** (QR de pagos estándar que empieza con `000201`)
 - **Base64** que al decodificar contenga JSON, URL o clave-valor
+- **Formato ONLINE real de Pichincha / Deuna**:
+  ```
+  ONLINE: BP_TO_DEUNA:<banco origen>:<nombre origen>:<cuenta origen>:<banco destino>:<nombre destino>:<cuenta destino>:<monto>:<timestamp>:<uuid>:<n.º operación>:<firma>
+  ```
+  Se muestran tipo, monto, quién envía/recibe, bancos, cuentas, fecha y n.º de operación. El UUID y la firma larga se ocultan.
 - **Formato posicional**:
   - `PCH:1234567890123456789:017:COBRO:200.00:Ref:Mesada:TEL:0991234567`
   - `TRANSFER:9876543210987654321:017:NATIONAL:50.00:Factura123`

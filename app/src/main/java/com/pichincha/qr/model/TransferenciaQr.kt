@@ -23,6 +23,14 @@ data class TransferenciaQr(
     val fechaEmision: String? = null,
     /** Nombre del beneficiario o comercio (opcional). */
     val nombreBeneficiario: String? = null,
+    /** Nombre de quien envía la transferencia (formato ONLINE). */
+    val nombreOrdenante: String? = null,
+    /** Cuenta de quien envía la transferencia (formato ONLINE). */
+    val cuentaOrdenante: String? = null,
+    /** Banco de quien envía la transferencia (formato ONLINE). */
+    val bancoOrdenante: String? = null,
+    /** Número o código de operación de la transferencia. */
+    val numeroOperacion: String? = null,
     /** Otros datos encontrados en el QR que no tienen un campo fijo. */
     val datosExtra: List<CampoQr> = emptyList()
 ) {
@@ -38,8 +46,20 @@ data class TransferenciaQr(
             "EXTERIOR" -> "Al exterior"
             "COBRO" -> "QR Deuna (cobro)"
             "QR", "" -> "QR de transferencia"
-            else -> tipoTransferencia
+            else -> if (tipoTransferencia.contains("_TO_", ignoreCase = true)) {
+                val partes = tipoTransferencia.split("_TO_", ignoreCase = true, limit = 2)
+                "${entidadLegible(partes[0])} → ${entidadLegible(partes.getOrElse(1) { "" })}"
+            } else {
+                tipoTransferencia
+            }
         }
+
+    private fun entidadLegible(codigo: String): String = when (codigo.trim().uppercase()) {
+        "BP", "BANCO_PICHINCHA", "PICHINCHA" -> "Banco Pichincha"
+        "DEUNA" -> "DeUna"
+        else -> codigo.trim().replace('_', ' ').lowercase()
+            .replaceFirstChar { it.uppercase() }
+    }
 
     /** Nombre legible del banco según su código o texto. */
     val nombreBanco: String
