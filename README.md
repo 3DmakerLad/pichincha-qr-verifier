@@ -2,6 +2,16 @@
 
 App Android (Kotlin + Jetpack Compose) para escanear y verificar códigos QR de transferencias de Banco Pichincha (Ecuador) / Deuna.
 
+## Vista previa
+
+![Vista previa de la app](docs/vista-previa.png)
+
+## Descargar APK
+
+Última versión publicada en **[Releases](https://github.com/3DmakerLad/pichincha-qr-verifier/releases/latest)** (Android 8.0+).
+
+Post promocional listo para redes: [`docs/POST_PROMOCIONAL.md`](docs/POST_PROMOCIONAL.md) · [`docs/post-promocional.png`](docs/post-promocional.png)
+
 ## Qué hace
 
 1. **Splash de inicio** (~2 segundos): anillo dorado girando, monograma "QR" y nombre de la app.
