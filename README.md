@@ -1,69 +1,85 @@
 # Verificador de QR de Transferencias Pichincha
 
-Aplicación/Clase Kotlin para escanear y decodificar códigos QR de transferencias del Banco Pichincha (Ecuador).
+App Android (Kotlin + Jetpack Compose) para escanear y verificar códigos QR de transferencias de Banco Pichincha (Ecuador) / Deuna.
 
-## Objetivo
+## Qué hace
 
-Permite a la app móvil:
-1. **Escaneador de QR** usando la cámara (ML Kit Barcode Scanning o ZXing).
-2. **Decodificar** el contenido del QR a datos estructurados (`TransferenciaQr`).
-3. **Mostrar información** al usuario: número de cuenta, banco, tipo de transferencia, monto, referencia, teléfono (para QR Deuna).
-4. **Validar** si el QR es para cobrar (Deuna) o para transferencia nacional/interbancaria/extranjera.
+1. **Splash de inicio** (~2 segundos): anillo dorado girando, monograma "QR" y nombre de la app.
+2. **Escáner con cámara** en tiempo real usando **CameraX + ML Kit Barcode Scanning** (funciona sin internet).
+3. **Decodifica** el contenido del QR a datos estructurados (`TransferenciaQr`).
+4. **Muestra** al usuario: número de cuenta, banco, tipo, monto, referencia y teléfono.
+5. **Confirma** con un aviso que los datos del QR son válidos (la app solo verifica; la transferencia se hace en la banca móvil).
 
-## Formatos de QR compatibles
+## Formatos de QR soportados
 
-Los QR de Pichincha suelen tener el siguiente formato (separado por `:`):
+Campos separados por `:`.
 
-**QR Deuna / Cobro:**
+**QR Deuna / cobro:**
 ```
 PCH:1234567890123456789:017:COBRO:200.00:Ref:Mesada:TEL:0991234567
 ```
 - `PCH`: prefijo Pichincha
 - `1234567890123456789`: número de cuenta
-- `017`: código bancario Pichincha Ecuador
+- `017`: código bancario (017 = Banco Pichincha)
 - `COBRO`: tipo de operación
-- `200.00`: monto sugerido
+- `200.00`: monto sugerido (vacío = monto libre)
 - `Ref:Mesada`: descripción/referencia
 - `TEL:0991234567`: teléfono asociado
 
-**QR Transferencia Nacional/Interbancaria:**
+**QR Transferencia nacional / interbancaria:**
 ```
 TRANSFER:9876543210987654321:017:NATIONAL:50.00:Factura123
 ```
 - `TRANSFER`: prefijo de transferencia
 - `9876543210987654321`: cuenta destino
-- `017`: banco Pichincha
-- `NATIONAL`: tipo nacional
+- `017`: banco
+- `NATIONAL`: tipo (NATIONAL, INTERBANCARIA, EXTERIOR)
 - `50.00`: monto
 - `Factura123`: referencia
 
-## Estructura de datos
+## Estructura del proyecto
 
-El modelo `TransferenciaQr` contiene:
-- `numeroCuenta`: número de cuenta beneficiaria
-- `codigoBanco`: código bancario (017 = Pichincha Ecuador)
-- `tipoTransferencia`: "NATIONAL", "INTERBANCARIA", "EXTERIOR", "COBRO"
-- `montoSugerido`: monto (puede ser null para QR sin monto fijo)
-- `descripcion`: referencia o descripción del pago
-- `telefono`: teléfono (solo para QR Deuna/cobro)
-- `documentoIdentidad`: CUIT/Cédula (opcional)
-- `fechaEmision`: fecha de emisión (opcional)
+```
+pichincha-qr-verifier/
+├── app/
+│   ├── build.gradle.kts
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml
+│       │   ├── java/com/pichincha/qr/
+│       │   │   ├── MainActivity.kt          # Splash + escáner Compose + cámara
+│       │   │   ├── model/TransferenciaQr.kt # Modelo de datos y ScanResult
+│       │   │   ├── scanner/QrParser.kt      # Parser de los formatos QR
+│       │   │   └── ui/SplashScreen.kt       # Animación de inicio
+│       │   └── res/                         # Strings, tema, icono
+│       └── test/java/com/pichincha/qr/
+│           └── QrParserTest.kt              # Tests unitarios del parser
+├── .github/workflows/build.yml              # CI: tests + APK + release
+├── build.gradle.kts
+├── settings.gradle.kts
+└── gradle/wrapper/                          # Gradle 8.9
+```
 
-## Flujo de trabajo
+## Compilar
 
-1. La app inicia el escáner de cámara.
-2. El usuario enfoca un QR de Pichincha.
-3. El contenido se decodifica y se pasa a `QrScannerInteractor`.
-4. El resultado se clasifica en `ScanResult.Success`, `ScanResult.Error` o `ScanResult.NotTransferencia`.
-5. Los datos se muestran en la UI: cuenta, banco, monto, tipo, etc.
+Requisitos: JDK 17 y Android SDK (compileSdk 35).
 
-## Próximos pasos
+```bash
+./gradlew assembleDebug
+```
 
-- Integrar con la cámara real usando **ML Kit Barcode Scanning** (igual que la app `ms-saldos-liquidaciones`).
-- Soportar QR dinámicos donde el cobrador fija el monto exacto.
-- Agregar validación de formato y errores amigables.
-- Publicar en GitHub como repositorio independiente.
+El APK queda en `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Licencia
+También se publica automáticamente en los **Releases** de GitHub al hacer push a `main` (workflow `.github/workflows/build.yml`).
 
-Proyecto de ejemplo para verificación de QR de transferencias Pichincha.
+## Tecnologías
+
+- Kotlin 2.0.21 · AGP 8.7.3 · Gradle 8.9
+- Jetpack Compose (Material 3)
+- CameraX 1.4.1
+- ML Kit Barcode Scanning 17.3.0
+- minSdk 26 (Android 8.0) · targetSdk 35
+
+## Aviso
+
+Proyecto de ejemplo para verificación de QR de transferencias Pichincha. No está afiliado a Banco Pichincha ni a Deuna.
