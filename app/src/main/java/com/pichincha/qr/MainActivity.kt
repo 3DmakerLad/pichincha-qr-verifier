@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -297,18 +298,22 @@ private fun ResultadoCard(
                 is ScanResult.Success -> {
                     val t = resultado.transferencia
                     Text(
-                        text = "✅ QR de transferencia reconocido",
+                        text = "✅ Datos de la transferencia",
                         color = Dorado,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(Modifier.height(12.dp))
-                    Dato("Cuenta", t.numeroCuenta)
-                    Dato("Banco", "${t.codigoBanco} - ${t.nombreBanco}")
+                    Dato("Cuenta", t.numeroCuenta.ifBlank { "No indicada" })
+                    Dato("Banco", t.codigoBanco.ifBlank { t.nombreBanco })
                     Dato("Tipo", t.tipoLegible)
                     Dato("Monto", t.montoSugerido ?: "No indicado (lo ingresa quien paga)")
                     Dato("Referencia", t.descripcion ?: "No indicada")
-                    Dato("Teléfono", t.telefono ?: "No indicado")
+                    t.nombreBeneficiario?.takeIf { it.isNotBlank() }?.let { Dato("Nombre", it) }
+                    t.telefono?.takeIf { it.isNotBlank() }?.let { Dato("Teléfono", it) }
+                    t.documentoIdentidad?.takeIf { it.isNotBlank() }?.let { Dato("Documento", it) }
+                    t.fechaEmision?.takeIf { it.isNotBlank() }?.let { Dato("Fecha", it) }
+                    t.datosExtra.forEach { Dato(it.etiqueta, it.valor) }
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
                     Spacer(Modifier.height(12.dp))
@@ -334,14 +339,33 @@ private fun ResultadoCard(
                     ) {
                         Text("Escanear otro QR")
                     }
+                    ContenidoQr(resultado.contenidoBruto)
                 }
 
-                is ScanResult.Error -> {
+                is ScanResult.Raw -> {
                     Text(
-                        text = "❌ ${resultado.mensaje}",
-                        color = Color(0xFFFF6B6B),
+                        text = "📄 Datos leídos del QR",
+                        color = Dorado,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (resultado.campos.isNotEmpty()) {
+                        resultado.campos.forEach { Dato(it.etiqueta, it.valor) }
+                        Spacer(Modifier.height(8.dp))
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text(
+                        text = "Contenido del QR",
+                        color = Color.White.copy(alpha = 0.65f),
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = resultado.contenido,
+                        color = Color.White,
+                        fontSize = 14.sp
                     )
                     Spacer(Modifier.height(16.dp))
                     OutlinedButton(
@@ -352,23 +376,17 @@ private fun ResultadoCard(
                     }
                 }
 
-                is ScanResult.NotTransferencia -> {
+                is ScanResult.Error -> {
                     Text(
-                        text = "⚠️ Este QR no corresponde a una transferencia Pichincha",
-                        color = Color(0xFFFFC107),
-                        fontSize = 17.sp,
+                        text = "No se pudo leer el QR",
+                        color = Dorado,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Contenido leído:",
-                        color = Color.White.copy(alpha = 0.7f),
-                        fontSize = 13.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = resultado.contenidoBruto,
-                        color = Color.White,
+                        text = resultado.mensaje,
+                        color = Color.White.copy(alpha = 0.8f),
                         fontSize = 14.sp
                     )
                     Spacer(Modifier.height(16.dp))
@@ -413,7 +431,9 @@ private fun Dato(etiqueta: String, valor: String) {
             text = etiqueta,
             color = Color.White.copy(alpha = 0.65f),
             fontSize = 14.sp,
-            modifier = Modifier.size(width = 92.dp, height = 20.dp)
+            modifier = Modifier
+                .width(110.dp)
+                .padding(end = 8.dp)
         )
         Text(
             text = valor,
@@ -423,4 +443,21 @@ private fun Dato(etiqueta: String, valor: String) {
             modifier = Modifier.weight(1f)
         )
     }
+}
+
+@Composable
+private fun ContenidoQr(contenido: String) {
+    if (contenido.isBlank()) return
+    Spacer(Modifier.height(12.dp))
+    Text(
+        text = "Contenido del QR",
+        color = Color.White.copy(alpha = 0.65f),
+        fontSize = 13.sp
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = contenido,
+        color = Color.White.copy(alpha = 0.85f),
+        fontSize = 12.sp
+    )
 }

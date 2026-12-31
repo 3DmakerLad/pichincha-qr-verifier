@@ -16,36 +16,24 @@ Post promocional listo para redes: [`docs/POST_PROMOCIONAL.md`](docs/POST_PROMOC
 
 1. **Splash de inicio** (~2 segundos): anillo dorado girando, monograma "QR" y nombre de la app.
 2. **Escáner con cámara** en tiempo real usando **CameraX + ML Kit Barcode Scanning** (funciona sin internet).
-3. **Decodifica** el contenido del QR a datos estructurados (`TransferenciaQr`).
-4. **Muestra** al usuario: número de cuenta, banco, tipo, monto, referencia y teléfono.
-5. **Confirma** con un aviso que los datos del QR son válidos (la app solo verifica; la transferencia se hace en la banca móvil).
+3. **Lee** el contenido del QR y lo muestra siempre en pantalla (nunca lo rechaza por formato).
+4. **Extrae** los datos que reconozca: cuenta, banco, tipo, monto, referencia, nombre y teléfono.
+5. Si el formato es desconocido, muestra el **contenido completo del QR** y los datos que haya podido detectar.
+6. En QR reconocidos permite **Confirmar transferencia** con un aviso (la app solo verifica; la transferencia se hace en la banca móvil).
 
 ## Formatos de QR soportados
 
-Campos separados por `:`.
+El parser es tolerante: intenta interpretar el texto y, si no coincide con ningún formato conocido, lo muestra tal cual sin marcar error.
 
-**QR Deuna / cobro:**
-```
-PCH:1234567890123456789:017:COBRO:200.00:Ref:Mesada:TEL:0991234567
-```
-- `PCH`: prefijo Pichincha
-- `1234567890123456789`: número de cuenta
-- `017`: código bancario (017 = Banco Pichincha)
-- `COBRO`: tipo de operación
-- `200.00`: monto sugerido (vacío = monto libre)
-- `Ref:Mesada`: descripción/referencia
-- `TEL:0991234567`: teléfono asociado
-
-**QR Transferencia nacional / interbancaria:**
-```
-TRANSFER:9876543210987654321:017:NATIONAL:50.00:Factura123
-```
-- `TRANSFER`: prefijo de transferencia
-- `9876543210987654321`: cuenta destino
-- `017`: banco
-- `NATIONAL`: tipo (NATIONAL, INTERBANCARIA, EXTERIOR)
-- `50.00`: monto
-- `Factura123`: referencia
+- **JSON**: `{"cuenta":"1234567890123456789","banco":"017","monto":"100.00","concepto":"Almuerzo"}`
+- **Clave = valor**: `cuenta=1234567890123456789&banco=017&monto=25.50&concepto=Servicio`
+- **URL con parámetros**: `https://...?cuenta=...&monto=...&referencia=...`
+- **EMVCo** (QR de pagos estándar que empieza con `000201`)
+- **Base64** que al decodificar contenga JSON, URL o clave-valor
+- **Formato posicional**:
+  - `PCH:1234567890123456789:017:COBRO:200.00:Ref:Mesada:TEL:0991234567`
+  - `TRANSFER:9876543210987654321:017:NATIONAL:50.00:Factura123`
+- **Texto libre**: se muestran los campos detectados (posible cuenta, monto, teléfono) y el contenido literal.
 
 ## Estructura del proyecto
 

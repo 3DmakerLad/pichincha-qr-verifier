@@ -5,6 +5,7 @@ import com.pichincha.qr.scanner.QrParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Base64
 
 class QrParserTest {
 
@@ -41,12 +42,12 @@ class QrParserTest {
     }
 
     @Test
-    fun qrDesconocido() {
+    fun qrDesconocidoNoDaError() {
         val texto = "CONTENIDO ALEATORIO DEL QR"
         val result = QrParser.parse(texto)
 
-        assertTrue(result is ScanResult.NotTransferencia)
-        assertEquals(texto, (result as ScanResult.NotTransferencia).contenidoBruto)
+        assertTrue(result is ScanResult.Raw)
+        assertEquals(texto, (result as ScanResult.Raw).contenido)
     }
 
     @Test
@@ -64,5 +65,92 @@ class QrParserTest {
         val t = (result as ScanResult.Success).transferencia
         assertEquals(null, t.montoSugerido)
         assertEquals("Mesada", t.descripcion)
+    }
+
+    @Test
+    fun qrClaveValor() {
+        val texto = "cuenta=1234567890123456789&banco=017&monto=25.50&concepto=Servicio"
+        val result = QrParser.parse(texto)
+
+        assertTrue(result is ScanResult.Success)
+        val t = (result as ScanResult.Success).transferencia
+        assertEquals("1234567890123456789", t.numeroCuenta)
+        assertEquals("017", t.codigoBanco)
+        assertEquals("25.50", t.montoSugerido)
+        assertEquals("Servicio", t.descripcion)
+    }
+
+    @Test
+    fun qrJson() {
+        val texto = """{"cuenta":"1234567890123456789","banco":"017","monto":"100.00","concepto":"Almuerzo","telefono":"0991234567","nombre":"Juan Perez"}"""
+        val result = QrParser.parse(texto)
+
+        assertTrue(result is ScanResult.Success)
+        val t = (result as ScanResult.Success).transferencia
+        assertEquals("1234567890123456789", t.numeroCuenta)
+        assertEquals("017", t.codigoBanco)
+        assertEquals("100.00", t.montoSugerido)
+        assertEquals("Almuerzo", t.descripcion)
+        assertEquals("0991234567", t.telefono)
+        assertEquals("Juan Perez", t.nombreBeneficiario)
+    }
+
+    @Test
+    fun qrUrlConParametros() {
+        val texto = "https://www.pichincha.com/pagar?cuenta=1234567890123456789&monto=10.00&referencia=Cafe"
+        val result = QrParser.parse(texto)
+
+        assertTrue(result is ScanResult.Success)
+        val t = (result as ScanResult.Success).transferencia
+        assertEquals("1234567890123456789", t.numeroCuenta)
+        assertEquals("10.00", t.montoSugerido)
+        assertEquals("Cafe", t.descripcion)
+    }
+
+    @Test
+    fun qrEmvco() {
+        val texto = "000201" +
+            "010212" +
+            "26400013com.pichincha01191234567890123456789" +
+            "5303840" +
+            "540512.50" +
+            "5802EC" +
+            "5906TIENDA" +
+            "62110507Factura"
+        val result = QrParser.parse(texto)
+
+        assertTrue(result is ScanResult.Success)
+        val t = (result as ScanResult.Success).transferencia
+        assertEquals("1234567890123456789", t.numeroCuenta)
+        assertEquals("12.50", t.montoSugerido)
+        assertEquals("Factura", t.descripcion)
+        assertEquals("TIENDA", t.nombreBeneficiario)
+    }
+
+    @Test
+    fun qrBase64ConJson() {
+        val json = """{"cuenta":"1234567890123456789","monto":"5.00","concepto":"Prueba"}"""
+        val texto = Base64.getEncoder().encodeToString(json.toByteArray(Charsets.UTF_8))
+        val result = QrParser.parse(texto)
+
+        assertTrue(result is ScanResult.Success)
+        val t = (result as ScanResult.Success).transferencia
+        assertEquals("1234567890123456789", t.numeroCuenta)
+        assertEquals("5.00", t.montoSugerido)
+        assertEquals("Prueba", t.descripcion)
+        assertEquals(texto, (result as ScanResult.Success).contenidoBruto)
+    }
+
+    @Test
+    fun qrTextoPlanoConDatosSueltos() {
+        val texto = "Pago 150.00 al 0991234567 cuenta 1234567890123456789"
+        val result = QrParser.parse(texto)
+
+        assertTrue(result is ScanResult.Raw)
+        val raw = result as ScanResult.Raw
+        assertEquals(texto, raw.contenido)
+        assertTrue(raw.campos.any { it.valor == "150.00" })
+        assertTrue(raw.campos.any { it.valor == "0991234567" })
+        assertTrue(raw.campos.any { it.valor == "1234567890123456789" })
     }
 }
